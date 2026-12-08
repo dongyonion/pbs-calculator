@@ -179,4 +179,5 @@ It sits outside OneDrive so it doesn't sync thousands of files.)
   - Run 2 (manual, same path as the schedule) restored the cache, skipped existing files, deployed, and committed `REFRESH_HISTORY.md`.
   - The live site matches the local build to the dollar (12936W $461,183,726; 14163K $301,192,483; 5457F $224,995,246; 13739D $69,382,844 for Nov 2025 – Oct 2026).
 - **Commit identity** is the GitHub no-reply address, so no personal email is published. GitHub CLI is installed at `~/.local/bin/gh` and signed in.
+- **Local Mac refresh task paused** ("PBS calculator: monthly data refresh" in the Claude app's Scheduled list). GitHub Actions now does the refresh. To update the local copy, run `bash scripts/refresh_all.sh` by hand, or switch the task back on.
 - **URL options** (not changed yet): rename the repo (the old Pages link won't redirect); rename to `dongyonion.github.io` for a root URL; or use a custom domain via Settings → Pages.

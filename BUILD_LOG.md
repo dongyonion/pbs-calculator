@@ -164,3 +164,19 @@ It sits outside OneDrive so it doesn't sync thousands of files.)
 - Scheduled task **"PBS calculator: monthly data refresh"** (Claude app → Scheduled) runs on the **3rd and 20th of each month at 9:00**. It runs twice because the PBS files appear around the 1st and Services Australia publishes later in the month. It runs only while the Claude app is open and the Mac is awake; otherwise it runs at the next launch. It reports what changed and adds a line to the refresh history below.
 
 ## Refresh history
+
+## Session 4 (8 Dec 2026): GitHub Pages + cloud refresh
+- **Live site:** https://dongyonion.github.io/pbs-calculator/ (public repo https://github.com/dongyonion/pbs-calculator).
+- **The repo holds code only** (`app/index.html`, `scripts/`, workflow, README, this log). Downloaded and built data are git-ignored; GitHub Actions rebuilds them on every run, so the repo stays small.
+- **Workflow** `.github/workflows/refresh-and-deploy.yml`:
+  - **When it runs:** on the 3rd and 20th of each month at 23:00 UTC the day before (9–10am Sydney); on demand from the Actions tab; and on pushes that change the page, scripts or workflow.
+  - **What it does:** `scripts/refresh_all.sh` with `PY=python`, then deploys `app/` to Pages.
+  - **Download cache:** raw downloads are cached between runs, so only new files are fetched. The cache is about 144 MB compressed, and GitHub evicts it after 7 days unused, so a run sometimes re-downloads everything. That's fine, about 1 GB.
+  - **Refresh history:** scheduled and manual runs append a line to `REFRESH_HISTORY.md`. This also stops GitHub from disabling the schedule after 60 days without activity.
+  - **On failure:** the previous site stays live, and GitHub emails the account owner.
+- **Tests:**
+  - Run 1 (push, cold start: downloaded everything from data.gov.au and pbs.gov.au) succeeded.
+  - Run 2 (manual, same path as the schedule) restored the cache, skipped existing files, deployed, and committed `REFRESH_HISTORY.md`.
+  - The live site matches the local build to the dollar (12936W $461,183,726; 14163K $301,192,483; 5457F $224,995,246; 13739D $69,382,844 for Nov 2025 – Oct 2026).
+- **Commit identity** is the GitHub no-reply address, so no personal email is published. GitHub CLI is installed at `~/.local/bin/gh` and signed in.
+- **URL options** (not changed yet): rename the repo (the old Pages link won't redirect); rename to `dongyonion.github.io` for a root URL; or use a custom domain via Settings → Pages.

@@ -1,0 +1,909 @@
+<!DOCTYPE html>
+<html lang="en-AU">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>PBS Item Calculator</title>
+<style>
+:root{
+  color-scheme:light;
+  --bg:#f6f7f9; --surface-1:#ffffff; --surface-2:#f0f2f5; --border:#dde1e7;
+  --text-primary:#191919; --text-secondary:#5f6670; --accent:#1757ac; --accent-weak:#e8f0fb;
+  --grid:#e6e8ec; --warn-bg:#fff7e0; --warn-text:#6b4e00;
+  --series-1:#257de0; --series-2:#f47230; --series-3:#00b894; --series-4:#f2a600;
+  --series-5:#ee7fac; --series-6:#008a17; --series-7:#6a4ce2; --series-8:#ec4647;
+}
+@media (prefers-color-scheme: dark){
+  :root{
+    color-scheme:dark;
+    --bg:#111214; --surface-1:#191919; --surface-2:#222326; --border:#34363b;
+    --text-primary:#efefef; --text-secondary:#9c9c9c; --accent:#6aabf1; --accent-weak:#1c2a3d;
+    --grid:#2c2e32; --warn-bg:#33290f; --warn-text:#f2d38a;
+    --series-1:#338ced; --series-2:#e76624; --series-3:#00a888; --series-4:#d28e05;
+    --series-5:#e24d8b; --series-6:#0aac23; --series-7:#9887ef; --series-8:#eb6263;
+  }
+}
+*{box-sizing:border-box}
+body{margin:0;font:14px/1.45 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;background:var(--bg);color:var(--text-primary)}
+header{padding:18px 28px 14px;background:var(--surface-1);border-bottom:1px solid var(--border);display:flex;align-items:baseline;gap:18px;flex-wrap:wrap}
+header h1{font-size:20px;margin:0;font-weight:650;letter-spacing:-.01em}
+header .asof{color:var(--text-secondary);font-size:13px}
+main{display:grid;grid-template-columns:340px minmax(0,1fr);gap:20px;padding:20px 28px;align-items:start}
+main>section{min-width:0}
+@media (max-width:1000px){main{grid-template-columns:minmax(0,1fr)}}
+.actions{display:flex;gap:6px;flex-wrap:wrap}
+.actions .btn{white-space:nowrap}
+td.st{white-space:nowrap}
+.card{background:var(--surface-1);border:1px solid var(--border);border-radius:10px;padding:16px}
+.card h2{font-size:13px;text-transform:uppercase;letter-spacing:.05em;color:var(--text-secondary);margin:0 0 10px;font-weight:600}
+.panel>.card+.card{margin-top:14px}
+.seg{display:inline-flex;border:1px solid var(--border);border-radius:8px;overflow:hidden;margin-bottom:10px}
+.seg button{border:0;background:var(--surface-1);color:var(--text-primary);padding:6px 12px;font:inherit;font-size:13px;cursor:pointer}
+.seg button+button{border-left:1px solid var(--border)}
+.seg button[aria-pressed=true]{background:var(--accent);color:#fff}
+input[type=text],select{width:100%;padding:8px 10px;border:1px solid var(--border);border-radius:8px;font:inherit;background:var(--surface-1);color:var(--text-primary)}
+input[type=text]:focus,select:focus{outline:2px solid var(--accent);outline-offset:-1px}
+.hint{color:var(--text-secondary);font-size:12px;margin-top:6px}
+#results{margin-top:8px;max-height:360px;overflow:auto;border:1px solid var(--border);border-radius:8px;display:none}
+#results .r{padding:8px 10px;border-bottom:1px solid var(--border);cursor:pointer;display:grid;grid-template-columns:62px 1fr auto;gap:8px;align-items:start}
+#results .r:last-child{border-bottom:0}
+#results .r:hover,#results .r.active{background:var(--accent-weak)}
+#results .code{font-weight:650;font-variant-numeric:tabular-nums}
+#results .sub{color:var(--text-secondary);font-size:12px}
+#results .why{color:var(--text-secondary);font-size:12px;font-style:italic;margin-top:2px}
+#results .vol{color:var(--text-secondary);font-size:12px;text-align:right;white-space:nowrap}
+#results .bar{padding:8px 10px;background:var(--surface-2);display:flex;justify-content:space-between;align-items:center;font-size:12px;position:sticky;top:0}
+.chips{display:flex;flex-wrap:wrap;gap:6px;min-height:28px}
+.chip{display:inline-flex;align-items:center;gap:6px;background:var(--surface-2);border:1px solid var(--border);border-radius:16px;padding:3px 6px 3px 10px;font-size:13px}
+.chip .dot{width:9px;height:9px;border-radius:50%}
+.chip button{border:0;background:none;color:var(--text-secondary);cursor:pointer;font-size:15px;line-height:1;padding:0 2px}
+.btn{border:1px solid var(--border);background:var(--surface-1);color:var(--text-primary);border-radius:8px;padding:6px 10px;font:inherit;font-size:13px;cursor:pointer}
+.btn:hover{border-color:var(--accent)}
+.btn.primary{background:var(--accent);border-color:var(--accent);color:#fff}
+.btn.link{border:0;padding:0;color:var(--accent);background:none}
+.row{display:flex;gap:8px;align-items:center}
+.row>*{flex:1}
+.presets{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+.presets .btn{font-size:12px;padding:4px 8px}
+.states{display:grid;grid-template-columns:repeat(4,1fr);gap:4px 8px;margin-top:8px;font-size:13px}
+label.ck{display:flex;align-items:center;gap:5px;cursor:pointer}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:12px;margin-bottom:14px}
+.tags{display:flex;flex-wrap:wrap;gap:4px;margin-top:4px}
+.tag{font-size:11px;line-height:16px;border:1px solid var(--border);border-radius:4px;padding:0 5px;background:var(--surface-2);color:var(--text-primary);white-space:nowrap}
+.tag.spa{border-color:var(--warn-text);color:var(--warn-text);background:var(--warn-bg);font-weight:600}
+.metrics{display:flex;flex-wrap:wrap;gap:4px 12px;font-size:13px}
+.chartblock+.chartblock{margin-top:18px;padding-top:12px;border-top:1px solid var(--border)}
+.chartblock h3{font-size:13px;font-weight:600;margin:0 0 2px}
+.chartblock .note{color:var(--text-secondary);font-size:12px;margin-bottom:4px}
+.chartblock{position:relative}
+a.pbs{font-size:12px;color:var(--accent);text-decoration:none;white-space:nowrap}
+a.pbs:hover{text-decoration:underline}
+.indtag{margin-top:10px;font-size:13px;background:var(--accent-weak);border-radius:8px;padding:6px 10px;display:flex;justify-content:space-between;align-items:center;gap:8px}
+.kpi .lbl{color:var(--text-secondary);font-size:12px}
+.kpi .val{font-size:24px;font-weight:650;font-variant-numeric:tabular-nums;letter-spacing:-.01em}
+.kpi .sub{color:var(--text-secondary);font-size:12px}
+.toolbar{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:10px;flex-wrap:wrap}
+.toolbar h2{margin:0}
+.tablewrap{overflow:auto;max-height:70vh}
+table{border-collapse:collapse;width:100%;font-size:13px}
+th,td{padding:7px 9px;border-bottom:1px solid var(--border);text-align:left;vertical-align:top}
+th{position:sticky;top:0;background:var(--surface-2);font-weight:600;font-size:12px;color:var(--text-secondary);white-space:nowrap;z-index:1}
+td.n,th.n{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+tr.sub td{background:var(--surface-2);font-weight:600}
+tr.grand td{background:var(--accent-weak);font-weight:700;border-top:2px solid var(--accent)}
+tr.detail td:first-child{padding-left:22px}
+td .muted,.muted{color:var(--text-secondary)}
+td.drug{min-width:220px}
+.banner{background:var(--warn-bg);color:var(--warn-text);border-radius:8px;padding:10px 12px;font-size:13px;margin-bottom:14px}
+.empty{color:var(--text-secondary);padding:30px 10px;text-align:center}
+#chart svg{display:block;width:100%;height:260px}
+#chart .axis text{fill:var(--text-secondary);font-size:11px}
+#chart .grid line{stroke:var(--grid)}
+.tip{position:absolute;pointer-events:none;background:var(--surface-1);border:1px solid var(--border);border-radius:8px;padding:8px 10px;font-size:12px;box-shadow:0 4px 14px rgba(0,0,0,.12);display:none;min-width:160px;z-index:5}
+.tip .t{font-weight:650;margin-bottom:4px}
+.tip .l{display:flex;gap:6px;align-items:center;justify-content:space-between}
+.tip .l span:first-child{display:flex;gap:6px;align-items:center}
+.legend{display:flex;flex-wrap:wrap;gap:12px;font-size:12px;color:var(--text-primary);margin-top:6px}
+.legend i{display:inline-block;width:14px;height:3px;border-radius:2px;margin-right:5px;vertical-align:middle}
+details.restr{margin-top:4px;font-size:12px}
+details.restr summary{cursor:pointer;color:var(--accent)}
+details.restr p{margin:4px 0;color:var(--text-secondary);max-width:520px}
+footer{padding:4px 28px 28px;color:var(--text-secondary);font-size:12px;max-width:1100px}
+footer a{color:var(--accent)}
+.spin{display:inline-block;width:12px;height:12px;border:2px solid var(--border);border-top-color:var(--accent);border-radius:50%;animation:s 0.8s linear infinite;vertical-align:-2px}
+@keyframes s{to{transform:rotate(360deg)}}
+</style>
+</head>
+<body>
+<header>
+  <h1>PBS Item Calculator</h1>
+  <span class="asof" id="asof"></span>
+</header>
+
+<main>
+<section class="panel">
+  <div class="card">
+    <h2>1 · Find PBS items</h2>
+    <div class="seg" role="group" aria-label="Search mode">
+      <button id="mCode" aria-pressed="true">Code · drug · brand</button>
+      <button id="mDis" aria-pressed="false">Indication · disease</button>
+    </div>
+    <input type="text" id="q" autocomplete="off" placeholder="e.g. 2622B, adalimumab, Humira">
+    <div class="hint" id="qhint">Type a code or generic/brand name. Paste several codes separated by commas and press Enter to add them all.</div>
+    <div id="results" role="listbox"></div>
+  </div>
+
+  <div class="card">
+    <div class="toolbar" style="margin-bottom:8px"><h2 style="margin:0">2 · Selected items <span id="ncodes" class="muted"></span></h2>
+      <button class="btn link" id="clear">Clear all</button></div>
+    <div class="chips" id="chips"><span class="muted">No items selected yet.</span></div>
+    <div id="indbox"></div>
+  </div>
+
+  <div class="card">
+    <h2>3 · Date range <span class="muted" style="text-transform:none;letter-spacing:0">(month of processing)</span></h2>
+    <div class="row">
+      <select id="from" aria-label="From month"></select>
+      <span style="flex:0">to</span>
+      <select id="to" aria-label="To month"></select>
+    </div>
+    <div class="presets" id="presets"></div>
+  </div>
+
+  <div class="card">
+    <h2>4 · Breakdown</h2>
+    <div class="seg" role="group" aria-label="Geography">
+      <button id="gNat" aria-pressed="true">National</button>
+      <button id="gState" aria-pressed="false">By state</button>
+    </div>
+    <div class="states" id="states"></div>
+    <div style="margin-top:12px" class="seg" role="group" aria-label="Scheme" id="schemes"></div>
+  </div>
+</section>
+
+<section>
+  <div id="banners"></div>
+  <div class="kpis" id="kpis"></div>
+  <div class="card" style="margin-bottom:16px">
+    <div class="toolbar">
+      <h2>Results</h2>
+      <div class="actions">
+        <button class="btn" id="csv">Export table (CSV)</button>
+        <button class="btn" id="csvm">Export monthly (CSV)</button>
+        <button class="btn" id="copylink">Copy link</button>
+      </div>
+    </div>
+    <div class="tablewrap" id="table"><div class="empty">Add one or more PBS items to calculate scripts and government spend.</div></div>
+  </div>
+  <div class="card" style="margin-bottom:16px">
+    <div class="toolbar"><h2>Summary by item</h2><button class="btn" id="csvs">Export summary (CSV)</button></div>
+    <div class="tablewrap" id="summary"><div class="empty">The per-item summary appears here.</div></div>
+  </div>
+  <div class="card">
+    <div class="toolbar">
+      <h2>Monthly trend</h2>
+      <div class="seg" role="group" aria-label="Chart lines" style="margin:0"><button id="lItem" aria-pressed="true">Per item</button><button id="lTot" aria-pressed="false">Total</button></div>
+    </div>
+    <div class="toolbar" style="justify-content:flex-start"><span class="muted" style="font-size:12px">Show:</span>
+      <div class="metrics" id="metrics" role="group" aria-label="Metrics to chart"></div>
+    </div>
+    <div id="chart"><div class="empty">The monthly trend appears here.</div></div>
+  </div>
+</section>
+</main>
+
+<footer id="foot"></footer>
+
+<script src="data/meta.js"></script>
+<script src="data/schedule.js" onerror="window.PBS_SCHEDULE=null"></script>
+<script src="data/prices.js" onerror="window.PBS_PRICES=null"></script>
+<script>
+"use strict";
+const M = window.PBS_META;
+const S = window.PBS_SCHEDULE || null;
+const P = window.PBS_PRICES || null;
+const $ = id => document.getElementById(id);
+const fmtInt = n => Math.round(n).toLocaleString("en-AU");
+const fmtAUD = (n, dp=0) => (n < 0 ? "-$" : "$") + Math.abs(n).toLocaleString("en-AU", {minimumFractionDigits:dp, maximumFractionDigits:dp});
+const fmtCompact = n => Math.abs(n) >= 1e9 ? (n/1e9).toFixed(2)+"B" : Math.abs(n) >= 1e6 ? (n/1e6).toFixed(1)+"M" : Math.abs(n) >= 1e3 ? (n/1e3).toFixed(1)+"k" : String(Math.round(n));
+const monthLabel = m => { const [y, mo] = m.split("-"); return ["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"][+mo-1] + " " + y; };
+const esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+const SERIES = 8;
+const normCode = c => { c = String(c).trim().toUpperCase(); const s = c.replace(/^0+/, ""); return s || c; };
+const looksLikeCode = t => /^0*\d{1,5}[A-Z]$/i.test(t.trim()) || /^0+$/.test(t.trim());
+
+if (!M) {
+  document.body.innerHTML = '<div class="banner" style="margin:30px">Data not built yet. Run <code>scripts/download_sa.py</code> then <code>scripts/build_data.py</code>.</div>';
+  throw new Error("no meta");
+}
+
+/* ---------- state ---------- */
+const N = M.months.length;
+const st = {
+  codes: [], color: {}, nextColor: 0,
+  from: Math.max(0, N - 12), to: N - 1,
+  byState: false, states: new Set(M.states.map((_, i) => i)), scheme: "all",
+  metrics: ["services"], total: false, mode: "code", ind: "",
+};
+
+/* ---------- shard loading (plain <script> tags, so the page works from file://) ---------- */
+const shardCache = {}, waiting = {};
+window.PBS_SHARD = (n, obj) => { shardCache[n] = obj; if (waiting[n]) waiting[n].resolve(); };
+function shardOf(code) { let h = 0; for (const ch of code) h = (h * 31 + ch.charCodeAt(0)) % M.nShards; return h; }
+function loadShard(n) {
+  if (shardCache[n]) return Promise.resolve();
+  if (waiting[n]) return waiting[n].p;
+  let resolve, reject; const p = new Promise((a, b) => { resolve = a; reject = b; });
+  waiting[n] = { p, resolve };
+  const attempt = k => {   // retry: big baskets request many files at once and a local server can drop one
+    const s = document.createElement("script");
+    s.src = "data/shards/" + String(n).padStart(3, "0") + ".js" + (k ? "?retry=" + k : "");
+    s.onerror = () => { s.remove(); if (k < 3) setTimeout(() => attempt(k + 1), 400 * (k + 1)); else { delete waiting[n]; reject(new Error("Could not load data shard " + n)); } };
+    document.head.appendChild(s);
+  };
+  attempt(0);
+  return p;
+}
+
+/* ---------- item info: PBS schedule (names, restrictions, indications, SPA) + monthly ex-manufacturer price list (AEMP, quantities) ---------- */
+const SI = {};
+(() => {
+  const si = S ? S.items : {}, pi = P ? P.items : {};
+  for (const c of new Set([...Object.keys(si), ...Object.keys(pi)])) {
+    const s = si[c] || {}, p = pi[c] || {};
+    const efc = !!p.efc || s.amt != null;
+    const units = p.mq ?? s.units ?? null, pack = p.pack ?? s.pack ?? null;
+    SI[c] = {
+      drug: p.mol || s.drug || "", form: s.form || [p.form, p.str].filter(Boolean).join(" "),
+      doseForm: p.form || "", strength: p.str || "", pack,
+      brands: p.brands || s.brands || [], orig: s.orig || [], rp: p.rp || [],
+      fml: p.fml || s.fml || "", prog: p.prog || s.prog || "", s100: !!s.s100 || efc, ben: s.ben || "",
+      // AEMP per pack from the latest price list; the schedule's determined_price is per pricing quantity, so only a fallback
+      aemp: p.aemp ?? s.aemp ?? null, aempMax: p.aemp != null ? p.aempMax ?? null : s.aempMax ?? null,
+      aempSrc: p.aemp != null ? "price list " + P.date : (s.aemp != null ? "schedule (per pricing qty)" : ""),
+      aemp0: p.aemp != null ? p.aemp0 ?? null : s.aemp0 ?? null, aemp0At: p.aemp != null ? P.compare : s.aemp0At,
+      dpmq: p.dpmq ?? null,
+      units: efc ? null : units, unit: p.unit || "units",
+      packs: efc ? null : (s.packs ?? (units && pack ? units / pack : null)),
+      amt: p.amt ?? s.amt ?? null, uom: p.uom || s.uom || "", vial: p.vial ?? null,
+      rpts: p.rpts ?? s.rpts ?? null,
+      cond: s.cond || [], res: s.res || [], spa: !!s.spa, events: s.events || [],
+      inSchedule: !!si[c], inPrices: !!pi[c],
+    };
+  }
+})();
+function info(code) { return SI[code] || null; }
+function itemTitle(code) {
+  const i = info(code);
+  if (code === "00") return "Item 00 (no item code, mostly RPBS)";
+  return i ? i.drug : "Not in current PBS schedule (delisted or changed code)";
+}
+const pbsLink = code => `https://www.pbs.gov.au/medicine/item/${encodeURIComponent(code)}`;
+function qtyText(i) {
+  if (!i) return "—";
+  const parts = [];
+  if (i.amt != null) parts.push(`${+i.amt} ${i.uom} max amount`);
+  if (i.units != null) parts.push(`${+i.units} ${i.unit}`);
+  if (i.packs != null) parts.push(`${+(+i.packs).toFixed(2)} pack${i.packs == 1 ? "" : "s"}`);
+  return parts.join(" · ") || "—";
+}
+function aempText(i) {
+  if (!i || i.aemp == null) return "—";
+  return fmtAUD(i.aemp, 2) + (i.aempMax ? `–${fmtAUD(i.aempMax, 2)}` : "");
+}
+
+/* ---------- search ---------- */
+const allCodes = Array.from(new Set([...Object.keys(M.items), ...Object.keys(SI)]));
+const vol12 = c => (M.items[c] ? M.items[c][2] : 0);
+/* free-text indication search: "non small cell lung cancer" matches "Non-small cell lung cancer (NSCLC)".
+   Punctuation and hyphens are ignored; a phrase must start at a word; "small cell lung cancer" does not match "non-small cell…".
+   A few common abbreviations are also understood. */
+const SYN = { nsclc: ["non small cell lung"], sclc: ["small cell lung"], crc: ["colorectal"], mcrc: ["colorectal"],
+  rcc: ["renal cell carcinoma"], hcc: ["hepatocellular"], cll: ["chronic lymphocytic"], aml: ["acute myeloid"], cml: ["chronic myeloid"],
+  mm: ["multiple myeloma"], dlbcl: ["diffuse large b cell"], nhl: ["non hodgkin"], mcrpc: ["castration resistant prostate"],
+  tnbc: ["triple negative breast"], ra: ["rheumatoid arthritis"], psa: ["psoriatic arthritis"], uc: ["ulcerative colitis"],
+  cd: ["crohn"], ibd: ["crohn", "ulcerative colitis"], ms: ["multiple sclerosis"], copd: ["chronic obstructive pulmonary"],
+  t1dm: ["type 1 diabetes", "diabetes mellitus type 1"], t2dm: ["type 2 diabetes", "diabetes mellitus type 2"], amd: ["macular degeneration"],
+  sma: ["spinal muscular atrophy"], cf: ["cystic fibrosis"], pah: ["pulmonary arterial hypertension"], hcv: ["hepatitis c"], hbv: ["hepatitis b"] };
+const normTxt = t => " " + String(t).toLowerCase().replace(/[^a-z0-9]+/g, " ").trim() + " ";
+function phraseHit(text, phrase) {
+  const t = normTxt(text), needle = " " + phrase;
+  for (let i = t.indexOf(needle); i >= 0; i = t.indexOf(needle, i + 1)) {
+    if (!phrase.startsWith("non ") && t.slice(Math.max(0, i - 4), i) === " non") continue;   // "small cell" inside "non small cell"
+    return true;
+  }
+  return false;
+}
+const matcherCache = {};
+function indicationMatcher(q) {
+  const nq = normTxt(q).trim(); if (!nq) return null;
+  if (matcherCache[nq]) return matcherCache[nq];
+  const phrases = SYN[nq] || [nq];
+  const phraseFn = txt => phrases.some(p => phraseHit(txt, p));
+  const words = nq.split(" ").filter(w => w.length > 1);
+  const wordFn = txt => { const t = normTxt(txt); return words.every(w => t.includes(" " + w)); };
+  // exact phrase first; fall back to "all words, any order" only if the phrase is found nowhere
+  const any = Object.values(SI).some(i => i.cond.some(phraseFn) || (S && i.res.some(k => phraseFn(S.texts[k]))));
+  return matcherCache[nq] = { fn: any ? phraseFn : wordFn, exact: any, first: words[0] || nq };
+}
+function searchCodes(q) {
+  const t = q.trim().toUpperCase(); if (!t) return [];
+  const tn = normCode(t), tl = q.trim().toLowerCase();
+  const res = [];
+  for (const c of allCodes) {
+    const i = SI[c]; let score = 0;
+    if (c === tn) score = 100;
+    else if (c.startsWith(tn) && /^\d/.test(tn)) score = 60;
+    else if (i) {
+      const d = (i.drug || "").toLowerCase();
+      if (d.startsWith(tl)) score = 50;
+      else if (d.includes(tl)) score = 40;
+      else if (i.brands.some(b => b.toLowerCase().startsWith(tl))) score = 35;
+      else if (i.brands.some(b => b.toLowerCase().includes(tl))) score = 25;
+    }
+    if (score) res.push({ c, score, why: "" });
+  }
+  return res.sort((a, b) => b.score - a.score || vol12(b.c) - vol12(a.c)).slice(0, 200);
+}
+function searchDisease(q) {
+  if (!S) return [];
+  const m = indicationMatcher(q); if (!m) return [];
+  const res = [];
+  for (const [c, i] of Object.entries(SI)) {
+    let why = "", score = 0;
+    const hits = i.cond.filter(m.fn);
+    if (hits.length) { why = "Indication: " + hits[0] + (hits.length > 1 ? ` (+${hits.length - 1} more)` : ""); score = 2; }
+    else {
+      const r = i.res.map(k => S.texts[k]).find(m.fn);
+      if (r) {
+        const pos = m.first ? r.toLowerCase().indexOf(m.first) : 0;
+        why = "Restriction text: …" + r.slice(Math.max(0, pos - 40), pos + 80) + "…"; score = 1;
+      }
+    }
+    if (score) res.push({ c, score, why });
+  }
+  return res.sort((a, b) => b.score - a.score || (SI[a.c].drug || "").localeCompare(SI[b.c].drug || "") || vol12(b.c) - vol12(a.c));
+}
+/* how an item relates to the active indication: only this indication, or shared with others */
+function indFit(code) {
+  if (!st.ind || !S) return null;
+  const i = info(code); if (!i) return null;
+  const m = indicationMatcher(st.ind); if (!m) return null;
+  const hit = i.cond.filter(m.fn), other = i.cond.filter(c => !m.fn(c));
+  if (!hit.length) return { kind: "none", other: other.length };
+  return { kind: other.length ? "shared" : "only", other: other.length, otherList: other };
+}
+let lastResults = [], activeIdx = -1;
+function renderResults() {
+  const box = $("results"), q = $("q").value;
+  if (!q.trim()) { box.style.display = "none"; return; }
+  const list = st.mode === "code" ? searchCodes(q) : searchDisease(q);
+  lastResults = list; activeIdx = -1;
+  box.style.display = "block";
+  if (!list.length) {
+    box.innerHTML = `<div class="r" style="cursor:default;grid-template-columns:1fr"><span class="muted">${
+      !S && st.mode === "dis" ? "Indication search needs the PBS schedule export (see the notice on the right)."
+      : !Object.keys(SI).length ? "Searching by drug or brand name needs the PBS price list or schedule files (see the notice on the right). For now, search by PBS item code, e.g. 12120X."
+      : "No matching items."}</span></div>`;
+    return;
+  }
+  const shown = list.slice(0, 100);
+  const bar = list.length > 1 ? `<div class="bar"><span>${list.length.toLocaleString()} item${list.length > 1 ? "s" : ""}${list.length > 100 ? " (showing 100)" : ""}</span>
+     <button class="btn" id="addall">${st.mode === "dis" ? "Add all as indication basket" : "Add all " + Math.min(list.length, 100)}</button></div>` : "";
+  box.innerHTML = bar + shown.map((r, k) => {
+    const i = SI[r.c];
+    const sub = i ? `${esc(i.doseForm ? i.doseForm + " " + i.strength : i.form)}${i.brands.length ? " · " + esc(i.brands.slice(0, 3).join(", ")) + (i.brands.length > 3 ? "…" : "") : ""}` : "";
+    const span = M.items[r.c] ? `${monthLabel(M.months[M.items[r.c][0]])} – ${monthLabel(M.months[M.items[r.c][1]])}` : "no dispensing data";
+    return `<div class="r" data-k="${k}" role="option"><span class="code">${esc(r.c)}</span>
+      <span><div>${esc(itemTitle(r.c))}</div><div class="sub">${sub}</div>${r.why ? `<div class="why">${esc(r.why)}</div>` : ""}</span>
+      <span class="vol">${vol12(r.c) ? fmtCompact(vol12(r.c)) + " scripts<br>last 12m" : `<span class="muted">${span}</span>`}</span></div>`;
+  }).join("");
+  box.querySelectorAll(".r[data-k]").forEach(el => el.onclick = () => addCodes([shown[+el.dataset.k].c]));
+  const aa = $("addall"); if (aa) aa.onclick = () => {
+    if (st.mode === "dis") { st.ind = q.trim(); renderInd(); }   // remember the indication so spend can be split by fit
+    addCodes(shown.map(r => r.c));
+  };
+}
+function addCodes(codes) {
+  let added = 0;
+  for (let c of codes) {
+    c = normCode(c);
+    if (!st.codes.includes(c)) { st.codes.push(c); if (!(c in st.color)) st.color[c] = st.nextColor++; added++; }
+  }
+  if (added) { renderChips(); recalc(); }
+}
+function renderInd() {
+  $("indbox").innerHTML = st.ind ? `<div class="indtag">Indication basket: <b>${esc(st.ind)}</b>
+    <button class="btn link" id="indclear" title="Stop splitting spend by indication">Remove</button></div>` : "";
+  if (st.ind) $("indclear").onclick = () => { st.ind = ""; renderInd(); recalc(); };
+}
+function removeCode(c) { st.codes = st.codes.filter(x => x !== c); renderChips(); recalc(); }
+
+/* colour follows the entity: assigned once per code, never by rank */
+function seriesColor(c) {
+  const k = st.color[c];
+  return k < SERIES ? `var(--series-${k + 1})` : "var(--text-secondary)";
+}
+function renderChips() {
+  $("ncodes").textContent = st.codes.length ? `(${st.codes.length})` : "";
+  $("chips").innerHTML = st.codes.length ? st.codes.map(c =>
+    `<span class="chip" title="${esc(itemTitle(c))}"><span class="dot" style="background:${seriesColor(c)}"></span>${esc(c)}
+      <span class="muted">${esc((info(c)?.drug || "").split(" ").slice(0, 2).join(" "))}</span>
+      <button aria-label="Remove ${esc(c)}" data-c="${esc(c)}">×</button></span>`).join("")
+    : '<span class="muted">No items selected yet.</span>';
+  $("chips").querySelectorAll("button[data-c]").forEach(b => b.onclick = () => removeCode(b.dataset.c));
+}
+
+/* ---------- controls ---------- */
+function buildControls() {
+  const opts = M.months.map((m, i) => `<option value="${i}">${monthLabel(m)}</option>`).join("");
+  $("from").innerHTML = opts; $("to").innerHTML = opts;
+  $("from").onchange = () => { st.from = +$("from").value; if (st.from > st.to) st.to = st.from; syncControls(); recalc(); };
+  $("to").onchange = () => { st.to = +$("to").value; if (st.to < st.from) st.from = st.to; syncControls(); recalc(); };
+
+  const last = M.months[N - 1], [ly, lm] = last.split("-").map(Number);
+  const idx = m => M.months.indexOf(m);
+  const pad = n => String(n).padStart(2, "0");
+  const presets = [["Last 12 months", N - 12, N - 1], ["Last 24 months", N - 24, N - 1]];
+  const fyEndYear = lm >= 6 ? ly : ly - 1;   // last complete FY ends June fyEndYear
+  presets.push([`FY${String(fyEndYear - 1).slice(2)}/${String(fyEndYear).slice(2)}`, idx(`${fyEndYear - 1}-07`), idx(`${fyEndYear}-06`)]);
+  presets.push([`FY${String(fyEndYear - 2).slice(2)}/${String(fyEndYear - 1).slice(2)}`, idx(`${fyEndYear - 2}-07`), idx(`${fyEndYear - 1}-06`)]);
+  if (lm !== 6) presets.push(["FY to date", idx(`${lm >= 7 ? ly : ly - 1}-07`), N - 1]);
+  presets.push([`CY${ly - 1}`, idx(`${ly - 1}-01`), idx(`${ly - 1}-12`)]);
+  presets.push(["Year to date", idx(`${ly}-01`), N - 1]);
+  presets.push(["All", 0, N - 1]);
+  $("presets").innerHTML = presets.filter(p => p[1] >= 0 && p[2] >= 0).map((p, k) =>
+    `<button class="btn" data-f="${Math.max(0, p[1])}" data-t="${p[2]}">${p[0]}</button>`).join("");
+  $("presets").querySelectorAll("button").forEach(b => b.onclick = () => { st.from = +b.dataset.f; st.to = +b.dataset.t; syncControls(); recalc(); });
+
+  $("states").innerHTML = M.states.map((s, i) => `<label class="ck"><input type="checkbox" data-s="${i}" checked>${s}</label>`).join("");
+  $("states").querySelectorAll("input").forEach(el => el.onchange = () => {
+    el.checked ? st.states.add(+el.dataset.s) : st.states.delete(+el.dataset.s); recalc(); });
+
+  const sch = [["all", "PBS + RPBS"], ...M.schemes.map(s => [s, s + " only"])];
+  $("schemes").innerHTML = sch.map(([v, l]) => `<button data-v="${esc(v)}" aria-pressed="${v === st.scheme}">${esc(l)}</button>`).join("");
+  $("schemes").querySelectorAll("button").forEach(b => b.onclick = () => { st.scheme = b.dataset.v; syncControls(); recalc(); });
+
+  const seg = (a, b, key, va, vb) => {
+    $(a).onclick = () => { st[key] = va; syncControls(); recalc(); };
+    $(b).onclick = () => { st[key] = vb; syncControls(); recalc(); };
+  };
+  seg("gNat", "gState", "byState", false, true);
+  $("lItem").onclick = () => { st.total = false; syncControls(); writeHash(); if (lastCalc) renderChart(); };
+  $("lTot").onclick = () => { st.total = true; syncControls(); writeHash(); if (lastCalc) renderChart(); };
+  $("metrics").innerHTML = Object.entries(METRICS).map(([k, m]) =>
+    `<label class="ck"><input type="checkbox" data-m="${k}"${st.metrics.includes(k) ? " checked" : ""}>${m.label}</label>`).join("");
+  $("metrics").querySelectorAll("input").forEach(el => el.onchange = () => {
+    st.metrics = Object.keys(METRICS).filter(k => $("metrics").querySelector(`[data-m="${k}"]`).checked);
+    writeHash(); if (lastCalc) renderChart(); });
+  $("mCode").onclick = () => { st.mode = "code"; syncControls(); renderResults(); $("q").focus(); };
+  $("mDis").onclick = () => { st.mode = "dis"; syncControls(); renderResults(); $("q").focus(); };
+
+  $("q").addEventListener("input", renderResults);
+  $("q").addEventListener("keydown", e => {
+    const rows = [...$("results").querySelectorAll(".r[data-k]")];
+    if (e.key === "ArrowDown" || e.key === "ArrowUp") {
+      e.preventDefault(); if (!rows.length) return;
+      activeIdx = (activeIdx + (e.key === "ArrowDown" ? 1 : -1) + rows.length) % rows.length;
+      rows.forEach((r, k) => r.classList.toggle("active", k === activeIdx)); rows[activeIdx].scrollIntoView({ block: "nearest" });
+    } else if (e.key === "Enter") {
+      const toks = $("q").value.split(/[\s,;]+/).filter(Boolean);
+      if (toks.length > 1 && toks.every(looksLikeCode)) { addCodes(toks); $("q").value = ""; renderResults(); }
+      else if (activeIdx >= 0) rows[activeIdx].click();
+      else if (lastResults.length) addCodes([lastResults[0].c]);
+    } else if (e.key === "Escape") { $("q").value = ""; renderResults(); }
+  });
+  $("clear").onclick = () => { st.codes = []; st.ind = ""; renderInd(); renderChips(); recalc(); };
+  $("csv").onclick = exportTable;
+  $("csvm").onclick = exportMonthly;
+  $("csvs").onclick = exportSummary;
+  $("copylink").onclick = () => { writeHash(); navigator.clipboard?.writeText(location.href); $("copylink").textContent = "Link copied"; setTimeout(() => $("copylink").textContent = "Copy link", 1500); };
+}
+function syncControls() {
+  $("from").value = st.from; $("to").value = st.to;
+  $("gNat").setAttribute("aria-pressed", !st.byState); $("gState").setAttribute("aria-pressed", st.byState);
+  $("metrics").querySelectorAll("input").forEach(el => el.checked = st.metrics.includes(el.dataset.m));
+  $("lItem").setAttribute("aria-pressed", !st.total); $("lTot").setAttribute("aria-pressed", st.total);
+  $("mCode").setAttribute("aria-pressed", st.mode === "code"); $("mDis").setAttribute("aria-pressed", st.mode === "dis");
+  $("schemes").querySelectorAll("button").forEach(b => b.setAttribute("aria-pressed", b.dataset.v === st.scheme));
+  $("q").placeholder = st.mode === "code" ? "e.g. 2622B, adalimumab, Humira" : "e.g. non small cell lung cancer, rheumatoid arthritis";
+  $("qhint").textContent = st.mode === "code"
+    ? "Type a code or a generic or brand name. To add several codes, paste them separated by commas and press Enter."
+    : "Type the condition in plain words, e.g. non small cell lung cancer. Hyphens and capitals don't matter. Searches PBS indications, then restriction text. Use “Add all as indication basket” to see spend for that indication.";
+}
+
+/* ---------- calculation ---------- */
+let lastCalc = null;
+async function recalc() {
+  writeHash();
+  if (!st.codes.length) { lastCalc = null; renderEmpty(); return; }
+  $("table").innerHTML = '<div class="empty"><span class="spin"></span> Loading data…</div>';
+  try { await Promise.all([...new Set(st.codes.map(shardOf))].map(loadShard)); }
+  catch (e) { $("table").innerHTML = `<div class="banner">${esc(e.message)}. Check that the app/data/shards folder is present.</div>`; return; }
+
+  const schemeIdx = st.scheme === "all" ? null : M.schemes.indexOf(st.scheme);
+  const span = st.to - st.from + 1;
+  const per = [];
+  for (const c of st.codes) {
+    const d = shardCache[shardOf(c)][c];
+    const byS = M.states.map(() => [0, 0]);
+    const monthly = new Array(span).fill(0).map(() => [0, 0]);
+    if (d) {
+      const [mi, si, ki, sv, ce] = d;
+      for (let r = 0; r < mi.length; r++) {
+        const m = mi[r];
+        if (m < st.from || m > st.to || !st.states.has(si[r])) continue;
+        if (schemeIdx !== null && ki[r] !== schemeIdx) continue;
+        byS[si[r]][0] += sv[r]; byS[si[r]][1] += ce[r];
+        monthly[m - st.from][0] += sv[r]; monthly[m - st.from][1] += ce[r];
+      }
+    }
+    const tot = byS.reduce((a, x) => [a[0] + x[0], a[1] + x[1]], [0, 0]);
+    per.push({ c, found: !!d, byS, monthly, svc: tot[0], cents: tot[1] });
+  }
+  const grand = per.reduce((a, p) => [a[0] + p.svc, a[1] + p.cents], [0, 0]);
+  lastCalc = { per, grand, from: st.from, to: st.to };
+  renderKpis(); renderTable(); renderSummary(); renderChart(); renderBanners();
+}
+
+/* ---------- rendering ---------- */
+function renderBanners() {
+  const b = [];
+  if (!S || !P) b.push(`<div class="banner"><b>${!S ? "The PBS schedule files" : "The PBS ex-manufacturer price list"} hasn't been loaded.</b>
+    ${!S ? "Indication search, restrictions, F1/F2 detail and SPA flags are blank." : "AEMP falls back to the schedule's determined price (per pricing quantity), and volumes may be missing."}
+    Run <code>scripts/refresh_all.sh</code> to download and build the latest monthly files. Scripts and benefit figures are complete either way.</div>`);
+  const missing = lastCalc ? lastCalc.per.filter(p => !p.found).map(p => p.c) : [];
+  if (missing.length) b.push(`<div class="banner">No dispensing records at all for: <b>${missing.map(esc).join(", ")}</b>. Check the code, or the item may never have been dispensed.</div>`);
+  if (lastCalc && st.ind) {
+    const shared = lastCalc.per.filter(p => indFit(p.c)?.kind === "shared");
+    if (shared.length) b.push(`<div class="banner"><b>Indication basket “${esc(st.ind)}”:</b> ${shared.length} of ${lastCalc.per.length} items are also listed for other indications.
+      Services Australia reports spend by item code, not by indication, so their full spend is counted here and the total is an upper bound.
+      The “Only this indication” figure is the part that can be attributed with certainty.</div>`);
+  }
+  if (st.to >= N - 2) b.push(`<div class="banner" style="background:var(--surface-2);color:var(--text-secondary)">The latest 1–2 months (${monthLabel(M.months[N - 2])}–${monthLabel(M.months[N - 1])}) may still be revised by Services Australia.</div>`);
+  $("banners").innerHTML = b.join("");
+}
+function renderEmpty() {
+  $("kpis").innerHTML = "";
+  $("table").innerHTML = '<div class="empty">Add one or more PBS items to calculate scripts and government spend.</div>';
+  $("chart").innerHTML = '<div class="empty">The monthly trend appears here.</div>';
+  $("summary").innerHTML = '<div class="empty">The per-item summary appears here.</div>';
+  renderBanners();
+}
+
+/* ---------- item descriptors ---------- */
+const EFC = new Set(["IN", "IP", "TY", "TZ"]);
+function programLabel(i) {
+  if (!i) return "";
+  if (EFC.has(i.prog) || i.amt != null) return "s100 EFC (chemotherapy)";
+  if (/^(H[SB]|CA)$/.test(i.prog || "")) return "s100 HSD";
+  if (i.s100) return "s100";
+  return { GE: "General schedule", DB: "Prescriber bag", R1: "RPBS only", EP: "Extemporaneous" }[i.prog] || (i.prog ? "Program " + i.prog : "");
+}
+const FML = { F1: "F1: single-brand medicine (no generic/biosimilar competition on formulary)",
+  F2: "F2: multi-brand or in a therapeutic group with multi-brand drugs; subject to statutory price reductions and price disclosure",
+  CDL: "CDL: single-brand combination drug" };
+/* estimated volume per script at the maximum quantity: units (tablets, mL…) or, for chemotherapy items, the max amount (mg…) */
+function perScript(i) {
+  if (!i) return null;
+  if (i.amt != null) return { qty: i.amt, unit: i.uom || "units", packs: null };
+  if (i.units != null) return { qty: i.units, unit: i.unit || "units", packs: i.packs };
+  return null;
+}
+function tagsHtml(i, code) {
+  if (!i) return "";
+  const t = [];
+  if (i.fml) t.push(`<span class="tag" title="${esc(FML[i.fml] || i.fml)}">${esc(i.fml)}</span>`);
+  const pl = programLabel(i); if (pl) t.push(`<span class="tag">${esc(pl)}</span>`);
+  if (i.spa) t.push(`<span class="tag spa" title="The PBS schedule notes “Special Pricing Arrangements apply”. The government's effective price is confidential and lower than the published price, so the benefit shown overstates net spend.">SPA</span>`);
+  if (i.brands.length > 1) t.push(`<span class="tag" title="${esc(i.brands.join(", "))}">${i.brands.length} brands${i.orig.length ? " · originator " + esc(i.orig.join(", ")) : ""}</span>`);
+  if (i.aemp0 != null && i.aemp != null) {
+    const pct = 100 * (i.aemp - i.aemp0) / i.aemp0;
+    t.push(`<span class="tag" title="AEMP was ${fmtAUD(i.aemp0, 2)} in the ${esc(i.aemp0At)} schedule">AEMP ${pct > 0 ? "+" : ""}${pct.toFixed(1)}% since ${esc(i.aemp0At)}</span>`);
+  }
+  for (const [et, pct, when] of (i.events || [])) t.push(`<span class="tag" title="Statutory price reduction event (item-pricing-events)">Price event ${esc(et)}${pct ? " " + esc(pct) + "%" : ""}${when ? " · " + esc(when) : ""}</span>`);
+  const f = indFit(code);
+  if (f && f.kind === "only") t.push(`<span class="tag" title="Every PBS indication on this item matches the basket">Only this indication</span>`);
+  if (f && f.kind === "shared") t.push(`<span class="tag" title="${esc(f.otherList.join("; "))}">Also ${f.other} other indication${f.other > 1 ? "s" : ""}</span>`);
+  return t.length ? `<div class="tags">${t.join("")}</div>` : "";
+}
+
+function renderKpis() {
+  const { grand, per } = lastCalc;
+  const months = st.to - st.from + 1;
+  const k = (lbl, val, sub) => `<div class="card kpi"><div class="lbl">${lbl}</div><div class="val">${val}</div><div class="sub">${sub}</div></div>`;
+  let html =
+    k("Scripts dispensed", fmtInt(grand[0]), `${monthLabel(M.months[st.from])} – ${monthLabel(M.months[st.to])} (${months} mo)`) +
+    k("Government benefit", fmtAUD(grand[1] / 100), "Published benefits paid") +
+    k("Benefit per script", grand[0] ? fmtAUD(grand[1] / 100 / grand[0], 2) : "—", "Average across selection") +
+    k("Items", per.length, st.byState ? `${st.states.size} state${st.states.size === 1 ? "" : "s"} shown` : `National · ${st.scheme === "all" ? "PBS + RPBS" : st.scheme}`);
+  const by = volumeByUnit(summaryRows());
+  if (Object.keys(by).length) {
+    const parts = Object.entries(by).sort((a, b) => b[1] - a[1]);
+    html += k("Est. dosage units", `${fmtCompact(parts[0][1])} ${esc(parts[0][0])}`,
+      (parts.length > 1 ? parts.slice(1).map(([u, v]) => `${fmtCompact(v)} ${esc(u)}`).join(" · ") + " · " : "") + "scripts × max quantity (upper bound)");
+  }
+  if (S) {
+    const spa = per.filter(p => info(p.c)?.spa).reduce((a, p) => a + p.cents, 0);
+    if (spa) html += k("Benefit on SPA items", fmtAUD(spa / 100), `${(100 * spa / grand[1]).toFixed(0)}% of benefit; true net cost is lower (confidential)`);
+  }
+  if (st.ind && S) {
+    const only = per.filter(p => indFit(p.c)?.kind === "only").reduce((a, p) => a + p.cents, 0);
+    const shared = per.filter(p => indFit(p.c)?.kind === "shared").reduce((a, p) => a + p.cents, 0);
+    html += k(`${esc(st.ind)}: only this indication`, fmtAUD(only / 100), `+ ${fmtAUD(shared / 100)} on items shared with other indications`);
+  }
+  $("kpis").innerHTML = html;
+}
+function tableRows() {
+  // flat row model shared by the HTML table and CSV export
+  const { per, grand } = lastCalc, rows = [];
+  for (const p of per) {
+    const i = info(p.c), ps = perScript(i), f = indFit(p.c);
+    const base = { code: p.c, drug: itemTitle(p.c), form: i?.form || "", brands: i ? i.brands.join(", ") : "",
+      packs: i?.packs ?? "", units: i?.units ?? "", amt: i?.amt ?? "", uom: i?.uom ?? "", rpts: i?.rpts ?? "", fills: i?.rpts != null ? +i.rpts + 1 : "",
+      aemp: i?.aemp ?? "", ben: i?.ben || "", fml: i?.fml || "", prog: programLabel(i), spa: i ? (i.spa ? "Yes" : "No") : "",
+      orig: i ? i.orig.join(", ") : "", aempChg: i?.aemp0 != null && i?.aemp != null ? (100 * (i.aemp - i.aemp0) / i.aemp0).toFixed(1) + "% since " + i.aemp0At : "",
+      fit: f ? { only: "Only this indication", shared: `Shared (${f.other} other)`, none: "Restriction text match" }[f.kind] : "", ps };
+    const vol = sv => ps ? { q: sv * ps.qty, unit: ps.unit, packs: ps.packs != null ? sv * ps.packs : null } : null;
+    if (st.byState) {
+      M.states.forEach((s, si) => {
+        if (!st.states.has(si)) return;
+        const [sv, ce] = p.byS[si];
+        rows.push({ ...base, kind: "detail", state: s, svc: sv, cents: ce, vol: vol(sv) });
+      });
+      rows.push({ ...base, kind: "sub", state: "Subtotal", svc: p.svc, cents: p.cents, vol: vol(p.svc) });
+    } else rows.push({ ...base, kind: "item", state: "National", svc: p.svc, cents: p.cents, vol: vol(p.svc) });
+  }
+  if (per.length) {
+    // volume only adds up across items when they share a molecule and unit
+    const vs = per.map(p => ({ ps: perScript(info(p.c)), d: info(p.c)?.drug, svc: p.svc }));
+    const same = vs.every(v => v.ps && v.d === vs[0].d && v.ps.unit === vs[0].ps.unit);
+    const gv = same ? { q: vs.reduce((a, v) => a + v.svc * v.ps.qty, 0), unit: vs[0].ps.unit,
+      packs: vs.every(v => v.ps.packs != null) ? vs.reduce((a, v) => a + v.svc * v.ps.packs, 0) : null } : null;
+    rows.push({ kind: "grand", code: "", drug: `Grand total (${per.length} item${per.length > 1 ? "s" : ""})`, state: st.byState ? "All selected" : "National", svc: grand[0], cents: grand[1], vol: gv });
+  }
+  return rows;
+}
+const BEN = { U: "Unrestricted", R: "Restricted", A: "Authority required", S: "Streamlined authority" };
+function volHtml(v) {
+  if (!v) return "—";
+  return `${fmtInt(v.q)} ${esc(v.unit)}${v.packs != null ? `<div class="muted" style="font-size:12px">${fmtInt(v.packs)} packs</div>` : ""}`;
+}
+function renderTable() {
+  const rows = tableRows(), G = lastCalc.grand[0];
+  const head = `<tr><th>Item</th><th>Molecule · form</th><th>Max qty</th><th class="n">Repeats</th><th class="n">AEMP / pack</th>
+    <th>${st.byState ? "State" : "Area"}</th><th class="n">Scripts</th><th class="n" title="Scripts × maximum quantity per script. Repeats are already counted in scripts, so they are not multiplied again.">Est. volume ⓘ</th><th class="n">Govt benefit</th><th class="n">Benefit / script</th><th class="n">% of scripts</th></tr>`;
+  let lastCode = null;
+  const body = rows.map(r => {
+    const num = `<td class="n">${fmtInt(r.svc)}</td><td class="n">${volHtml(r.vol)}</td><td class="n">${fmtAUD(r.cents / 100)}</td>
+      <td class="n">${r.svc ? fmtAUD(r.cents / 100 / r.svc, 2) : "—"}</td><td class="n">${G ? (100 * r.svc / G).toFixed(1) + "%" : "—"}</td>`;
+    if (r.kind === "grand") return `<tr class="grand"><td></td><td colspan="4">${esc(r.drug)}</td><td class="st">${esc(r.state)}</td>${num}</tr>`;
+    if (r.kind === "sub") return `<tr class="sub"><td></td><td colspan="4">Subtotal ${esc(r.code)}</td><td class="st">All selected</td>${num}</tr>`;
+    const first = r.code !== lastCode; lastCode = r.code;
+    if (!first) return `<tr class="detail"><td></td><td colspan="4"></td><td class="st">${esc(r.state)}</td>${num}</tr>`;
+    const i = info(r.code);
+    const restr = i && i.res.length ? `<details class="restr"><summary>${esc(BEN[i.ben] || "Restriction")} · ${i.res.length} restriction${i.res.length > 1 ? "s" : ""}${i.cond.length ? " · " + esc(i.cond.slice(0, 2).join("; ")) + (i.cond.length > 2 ? "…" : "") : ""}</summary>${i.cond.length ? `<p><b>Indications:</b> ${esc(i.cond.join("; "))}</p>` : ""}${i.res.slice(0, 6).map(k => `<p>${esc(S.texts[k])}</p>`).join("")}</details>` : (i?.ben === "U" ? '<div class="muted" style="font-size:12px">Unrestricted</div>' : "");
+    return `<tr class="${r.kind}"><td><span class="chip" style="padding:2px 8px"><span class="dot" style="background:${seriesColor(r.code)}"></span><b>${esc(r.code)}</b></span><div style="margin-top:4px"><a class="pbs" href="${pbsLink(r.code)}" target="_blank" rel="noopener" title="Open the PBS listing: restrictions, notes and prices">Restrictions on PBS ↗</a></div></td>
+      <td class="drug"><div>${esc(r.drug)}</div><div class="muted">${esc(r.form)}</div>${r.brands ? `<div class="muted" style="font-size:12px">${esc(r.brands)}</div>` : ""}${tagsHtml(i, r.code)}${restr}</td>
+      <td style="min-width:120px">${esc(qtyText(i))}</td>
+      <td class="n">${i && i.rpts != null ? `${+i.rpts}<div class="muted" style="font-size:12px">${+i.rpts + 1} fills / Rx</div>` : "—"}</td>
+      <td class="n" title="${esc(i?.aempSrc || "")}">${esc(aempText(i))}${i?.dpmq != null ? `<div class="muted" style="font-size:12px">DPMQ ${fmtAUD(i.dpmq, 2)}</div>` : ""}</td>
+      <td class="st">${esc(r.state)}</td>${num}</tr>`;
+  }).join("");
+  $("table").innerHTML = `<table><thead>${head}</thead><tbody>${body}</tbody></table>`;
+}
+
+/* ---------- per-item summary (above the chart) ---------- */
+function summaryRows() {
+  const rows = lastCalc.per.map(p => {
+    const i = info(p.c), ps = perScript(i);
+    return { code: p.c, mol: i?.drug || itemTitle(p.c), str: i?.strength || "", form: i?.doseForm || (i ? i.form : ""), pack: i?.pack ?? "",
+      cents: p.cents, vol: ps ? p.svc * ps.qty : null, unit: ps ? ps.unit : "", svc: p.svc };
+  });
+  return rows;
+}
+function volumeByUnit(rows) {   // totals only add up within one unit
+  const by = {};
+  for (const r of rows) if (r.vol != null) by[r.unit] = (by[r.unit] || 0) + r.vol;
+  return by;
+}
+function renderSummary() {
+  const rows = summaryRows(), G = lastCalc.grand;
+  const by = volumeByUnit(rows);
+  const totVol = Object.entries(by).map(([u, v]) => `${fmtInt(v)} ${esc(u)}`).join("<br>") || "—";
+  $("summary").innerHTML = `<table><thead><tr><th>PBS item code</th><th>Molecule</th><th>Strength</th><th>Form</th><th class="n">Pack size</th>
+    <th class="n">Total govt spend</th><th class="n" title="Scripts × maximum quantity per script (dosage units, or mg etc. for chemotherapy). Upper bound.">Total volume (est.) ⓘ</th><th class="n">Total scripts</th></tr></thead><tbody>
+    ${rows.map(r => `<tr><td><b>${esc(r.code)}</b> <a class="pbs" href="${pbsLink(r.code)}" target="_blank" rel="noopener" title="Open the PBS listing with restrictions">PBS ↗</a></td>
+      <td>${esc(r.mol)}</td><td>${esc(r.str) || "—"}</td><td>${esc(r.form) || "—"}</td><td class="n">${r.pack !== "" ? fmtInt(r.pack) : "—"}</td>
+      <td class="n">${fmtAUD(r.cents / 100)}</td><td class="n">${r.vol != null ? fmtInt(r.vol) + " " + esc(r.unit) : "—"}</td><td class="n">${fmtInt(r.svc)}</td></tr>`).join("")}
+    <tr class="grand"><td colspan="5">Total (${rows.length} item${rows.length > 1 ? "s" : ""})</td><td class="n">${fmtAUD(G[1] / 100)}</td><td class="n">${totVol}</td><td class="n">${fmtInt(G[0])}</td></tr>
+    </tbody></table>`;
+}
+function exportSummary() {
+  if (!lastCalc) return;
+  const lines = [["PBS item code", "Molecule", "Strength", "Form", "Pack size", "From", "To", "Scheme", "Total govt spend ($)", "Total volume (est.)", "Volume unit", "Total scripts"].join(",")];
+  for (const r of summaryRows()) lines.push([r.code, r.mol, r.str, r.form, r.pack, M.months[st.from], M.months[st.to], st.scheme === "all" ? "PBS+RPBS" : st.scheme,
+    (r.cents / 100).toFixed(2), r.vol != null ? Math.round(r.vol) : "", r.unit, r.svc].map(csvCell).join(","));
+  download(`pbs_summary_${rangeTag()}.csv`, lines.join("\n"));
+}
+
+/* ---------- charts: one small chart per chosen metric (never two scales on one axis) ---------- */
+const METRICS = {
+  services: { label: "Scripts", fmt: v => fmtInt(v), axis: v => fmtCompact(v) },
+  benefit: { label: "Govt benefit", fmt: v => fmtAUD(v), axis: v => "$" + fmtCompact(v) },
+  units: { label: "Est. dosage units", fmt: v => fmtInt(v), axis: v => fmtCompact(v),
+    note: "Scripts × maximum quantity per script (tablets, capsules, or mg for chemotherapy). One chart per unit. Upper bound: some scripts are dispensed below the maximum." },
+  packs: { label: "Est. packs", fmt: v => fmtInt(v), axis: v => fmtCompact(v), note: "Scripts × packs per maximum quantity. Not available for chemotherapy items. Upper bound." },
+  bps: { label: "Benefit per script", fmt: v => fmtAUD(v, 2), axis: v => "$" + fmtCompact(v) },
+};
+function metricSeries(p, key) {
+  const ps = perScript(info(p.c));
+  return p.monthly.map(([sv, ce]) =>
+    key === "services" ? sv : key === "benefit" ? ce / 100 :
+    key === "units" ? (ps ? sv * ps.qty : null) : key === "packs" ? (ps && ps.packs != null ? sv * ps.packs : null) :
+    sv ? ce / 100 / sv : null);
+}
+function renderChart() {
+  const span = st.to - st.from + 1;
+  if (!st.metrics.length) { $("chart").innerHTML = '<div class="empty">Tick at least one metric above to chart it.</div>'; return; }
+  if (span < 2) { $("chart").innerHTML = '<div class="empty">Choose a range of two or more months to see a trend.</div>'; return; }
+  $("chart").innerHTML = st.metrics.map(k => `<div class="chartblock" data-k="${k}"><h3>Monthly ${METRICS[k].label.toLowerCase()}</h3>${METRICS[k].note ? `<div class="note">${METRICS[k].note}</div>` : ""}<div class="plot"></div></div>`).join("");
+  for (const k of st.metrics) {
+    const el = $("chart").querySelector(`.chartblock[data-k="${k}"] .plot`);
+    const units = k === "units" || k === "packs" ? [...new Set(lastCalc.per.map(p => perScript(info(p.c))?.unit).filter(Boolean))] : [];
+    if (k === "units" && units.length > 1) {   // tablets, capsules and mg can't share an axis: one small chart per unit
+      el.innerHTML = units.map((u, n) => `<div class="note" style="margin-top:${n ? 14 : 4}px"><b>${esc(u)}</b></div><div class="sub-plot" data-u="${esc(u)}"></div>`).join("");
+      el.querySelectorAll(".sub-plot").forEach(sp => drawChart(sp, k, sp.dataset.u));
+    } else drawChart(el, k);
+  }
+}
+function drawChart(el, key, onlyUnit) {
+  const per = onlyUnit ? lastCalc.per.filter(p => perScript(info(p.c))?.unit === onlyUnit) : lastCalc.per, span = st.to - st.from + 1, Mt = METRICS[key];
+  const unitOf = c => (key === "units" ? perScript(info(c))?.unit || "" : "");
+  // Up to 8 items keep their own hue; anything past slot 8 folds into "Other".
+  let series = per.map(p => ({ c: p.c, name: p.c + (info(p.c)?.drug ? " " + info(p.c).drug.split(" ")[0] : "") + (unitOf(p.c) ? ` (${unitOf(p.c)})` : ""),
+    color: seriesColor(p.c), v: metricSeries(p, key), k: st.color[p.c], unit: unitOf(p.c) }));
+  series = series.filter(s => s.v.some(v => v != null));
+  const keep = series.filter(s => s.k < SERIES), rest = series.filter(s => s.k >= SERIES);
+  if (rest.length) {
+    const restP = per.filter(p => st.color[p.c] >= SERIES);
+    const v = new Array(span).fill(0).map((_, m) => {
+      if (key === "bps") { const sv = restP.reduce((a, p) => a + p.monthly[m][0], 0), ce = restP.reduce((a, p) => a + p.monthly[m][1], 0); return sv ? ce / 100 / sv : null; }
+      return rest.reduce((a, s) => a + (s.v[m] || 0), 0);
+    });
+    keep.push({ c: "Other", name: `Other (${rest.length})`, color: "var(--text-secondary)", v, unit: "" });
+  }
+  series = keep;
+  if (st.total) {   // one line for the whole selection; dosage units get one line per unit (tablets and mg don't add up)
+    const all = per.map(p => ({ p, v: metricSeries(p, key), unit: unitOf(p.c) }));
+    const groups = key === "units" ? [...new Set(all.filter(a => a.v.some(v => v != null)).map(a => a.unit))] : [""];
+    series = groups.map((u, gi) => {
+      const mem = all.filter(a => a.unit === u || key !== "units");
+      const v = new Array(span).fill(0).map((_, m) => {
+        if (key === "bps") { const sv = per.reduce((a, p) => a + p.monthly[m][0], 0), ce = per.reduce((a, p) => a + p.monthly[m][1], 0); return sv ? ce / 100 / sv : null; }
+        const vals = mem.map(a => a.v[m]).filter(x => x != null); return vals.length ? vals.reduce((a, b) => a + b, 0) : null;
+      });
+      return { c: "Total" + u, name: `Total${u ? " " + u : ""} (${key === "units" ? mem.length + " items" : per.length + " items"})`, color: `var(--series-${(gi % SERIES) + 1})`, v, unit: u };
+    });
+  }
+  if (!series.length) { el.innerHTML = '<div class="empty">No values for this metric. It needs the maximum quantity from the PBS price list.</div>'; return; }
+
+  const W = 900, H = 260, Pd = { l: 64, r: 16, t: 12, b: 28 };
+  const max = Math.max(1e-9, ...series.flatMap(s => s.v.filter(v => v != null)));
+  const niceMax = (() => { const e = Math.pow(10, Math.floor(Math.log10(max))); const f = max / e; return (f <= 1 ? 1 : f <= 2 ? 2 : f <= 2.5 ? 2.5 : f <= 5 ? 5 : 10) * e; })();
+  const x = m => Pd.l + (W - Pd.l - Pd.r) * (m / (span - 1));
+  const y = v => Pd.t + (H - Pd.t - Pd.b) * (1 - v / niceMax);
+  const ticks = [0, .25, .5, .75, 1].map(f => f * niceMax);
+  const xt = []; const step = Math.max(1, Math.ceil(span / 8));
+  for (let m = 0; m < span; m += step) xt.push(m);
+  const path = v => { let d = "", pen = false; v.forEach((val, m) => { if (val == null) { pen = false; return; } d += (pen ? "L" : "M") + x(m).toFixed(1) + " " + y(val).toFixed(1); pen = true; }); return d; };
+  const svg = `<svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" role="img" aria-label="Monthly ${Mt.label}">
+    <g class="grid">${ticks.map(t => `<line x1="${Pd.l}" x2="${W - Pd.r}" y1="${y(t)}" y2="${y(t)}"/>`).join("")}</g>
+    <g class="axis">${ticks.map(t => `<text x="${Pd.l - 8}" y="${y(t) + 4}" text-anchor="end">${Mt.axis(t)}</text>`).join("")}
+    ${xt.map(m => `<text x="${x(m)}" y="${H - 8}" text-anchor="middle">${monthLabel(M.months[st.from + m])}</text>`).join("")}</g>
+    ${series.map(s => `<path d="${path(s.v)}" fill="none" stroke="${s.color}" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" vector-effect="non-scaling-stroke"/>`).join("")}
+    <line class="xh" y1="${Pd.t}" y2="${H - Pd.b}" stroke="var(--text-secondary)" stroke-dasharray="3 3" vector-effect="non-scaling-stroke" style="display:none"/>
+    <rect class="hit" x="${Pd.l}" y="${Pd.t}" width="${W - Pd.l - Pd.r}" height="${H - Pd.t - Pd.b}" fill="transparent"/></svg>`;
+  const legend = series.length > 1 || series[0].unit ? `<div class="legend">${series.map(s => `<span><i style="background:${s.color}"></i>${esc(s.name)}</span>`).join("")}</div>` : "";
+  el.innerHTML = svg + legend + '<div class="tip"></div>';
+  const svgEl = el.querySelector("svg"), tip = el.querySelector(".tip"), xh = el.querySelector(".xh"), hit = el.querySelector(".hit");
+  hit.addEventListener("mousemove", e => {
+    const r = svgEl.getBoundingClientRect();
+    const fx = (e.clientX - r.left) / r.width * W;
+    const m = Math.max(0, Math.min(span - 1, Math.round((fx - Pd.l) / (W - Pd.l - Pd.r) * (span - 1))));
+    xh.setAttribute("x1", x(m)); xh.setAttribute("x2", x(m)); xh.style.display = "";
+    const rows = series.map(s => ({ s, v: s.v[m] })).sort((a, b) => (b.v ?? -1) - (a.v ?? -1));
+    tip.innerHTML = `<div class="t">${monthLabel(M.months[st.from + m])}</div>` + rows.map(o =>
+      `<div class="l"><span><i style="display:inline-block;width:10px;height:3px;border-radius:2px;background:${o.s.color}"></i>${esc(o.s.name)}</span><b>${o.v == null ? "—" : Mt.fmt(o.v) + (o.s.unit ? " " + esc(o.s.unit) : "")}</b></div>`).join("");
+    tip.style.display = "block";
+    const px = x(m) / W * r.width;
+    tip.style.left = (px + 14 + tip.offsetWidth > r.width ? px - tip.offsetWidth - 14 : px + 14) + "px";
+    tip.style.top = "10px";
+  });
+  hit.addEventListener("mouseleave", () => { tip.style.display = "none"; xh.style.display = "none"; });
+}
+
+/* ---------- export ---------- */
+function download(name, text) {
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(new Blob(["﻿" + text], { type: "text/csv" }));
+  a.download = name; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+}
+const csvCell = v => { v = String(v ?? ""); return /[",\n]/.test(v) ? '"' + v.replace(/"/g, '""') + '"' : v; };
+function rangeTag() { return `${M.months[st.from]}_to_${M.months[st.to]}`; }
+function exportTable() {
+  if (!lastCalc) return;
+  const hdr = ["Row type", "Item code", "Molecule", "Strength", "Dose form", "Pack size", "Form", "Brands", "Originator brand", "Formulary", "Program", "Special Pricing Arrangement", "AEMP change",
+    "Indication fit", "Benefit type", "Max qty (packs)", "Max qty (units)", "Max amount", "Unit of measure", "Repeats", "Fills per Rx", "AEMP per pack ($)",
+    "State", "From", "To", "Scheme", "Scripts", "Est. volume", "Est. volume unit", "Est. packs", "Govt benefit ($)", "Benefit per script ($)"];
+  const lines = [hdr.join(",")];
+  for (const r of tableRows()) { const ii = info(r.code); lines.push([r.kind, r.code, r.drug, ii?.strength || "", ii?.doseForm || "", ii?.pack ?? "", r.form, r.brands, r.orig, r.fml, r.prog, r.spa, r.aempChg, r.fit, r.ben,
+    r.packs, r.units, r.amt, r.uom, r.rpts, r.fills, r.aemp,
+    r.state, M.months[st.from], M.months[st.to], st.scheme === "all" ? "PBS+RPBS" : st.scheme, r.svc,
+    r.vol ? Math.round(r.vol.q) : "", r.vol ? r.vol.unit : "", r.vol && r.vol.packs != null ? Math.round(r.vol.packs) : "",
+    (r.cents / 100).toFixed(2), r.svc ? (r.cents / 100 / r.svc).toFixed(2) : ""].map(csvCell).join(",")); }
+  download(`pbs_calculator_${rangeTag()}.csv`, lines.join("\n"));
+}
+function exportMonthly() {
+  if (!lastCalc) return;
+  const lines = [["Item code", "Drug", "Month", "Scripts", "Govt benefit ($)"].join(",")];
+  for (const p of lastCalc.per) p.monthly.forEach((v, m) => lines.push([p.c, itemTitle(p.c), M.months[st.from + m], v[0], (v[1] / 100).toFixed(2)].map(csvCell).join(",")));
+  download(`pbs_calculator_monthly_${rangeTag()}.csv`, lines.join("\n"));
+}
+
+/* ---------- shareable link (#codes=..&from=..&to=..) ---------- */
+function writeHash() {
+  const h = new URLSearchParams();
+  if (st.codes.length) h.set("codes", st.codes.join(","));
+  h.set("from", M.months[st.from]); h.set("to", M.months[st.to]);
+  if (st.byState) h.set("state", "1");
+  if (st.scheme !== "all") h.set("scheme", st.scheme);
+  if (st.states.size !== M.states.length) h.set("states", [...st.states].map(i => M.states[i]).join(","));
+  if (st.ind) h.set("ind", st.ind);
+  if (st.metrics.join() !== "services") h.set("m", st.metrics.join(","));
+  if (st.total) h.set("total", "1");
+  history.replaceState(null, "", "#" + h.toString());
+}
+function readHash() {
+  const h = new URLSearchParams(location.hash.slice(1));
+  const f = M.months.indexOf(h.get("from")), t = M.months.indexOf(h.get("to"));
+  if (f >= 0) st.from = f; if (t >= 0) st.to = t;
+  st.byState = h.get("state") === "1";
+  if (h.get("scheme") && M.schemes.includes(h.get("scheme"))) st.scheme = h.get("scheme");
+  if (h.get("states")) st.states = new Set(h.get("states").split(",").map(s => M.states.indexOf(s)).filter(i => i >= 0));
+  st.ind = h.get("ind") || "";
+  st.total = h.get("total") === "1";
+  if (h.get("m")) st.metrics = h.get("m").split(",").filter(k => k in METRICS);
+  return (h.get("codes") || "").split(",").filter(Boolean);
+}
+
+/* ---------- boot ---------- */
+$("asof").textContent = `Dispensing data ${monthLabel(M.months[0])} – ${monthLabel(M.months[N - 1])} (month of processing)` +
+  (S ? ` · PBS schedule ${S.scheduleDate || S.schedule}` : " · PBS schedule not loaded") +
+  (P ? ` · AEMP price list ${P.date}` : " · price list not loaded") + ` · built ${M.built}`;
+$("foot").innerHTML = `<p><b>Sources.</b> Scripts and benefits come from the Services Australia Medicare Statistics "PBS Item Data" on
+  <a href="https://data.gov.au/data/dataset/medicare-statistics" target="_blank" rel="noopener">data.gov.au</a>. They are counted by month of processing and include PBS and RPBS.
+  AEMP (per pack), DPMQ, molecule, strength, form, pack size, maximum quantity and repeats come from the monthly PBS
+  <a href="https://www.pbs.gov.au/industry/pricing/ex-manufacturer-price" target="_blank" rel="noopener">ex-manufacturer price lists</a> (EFC chemotherapy and non-EFC).
+  Restrictions, indications, formulary and Special Pricing Arrangement notes come from the monthly PBS schedule
+  <a href="https://www.pbs.gov.au/browse/publications" target="_blank" rel="noopener">API CSV files</a>. Both sources are © Commonwealth of Australia, CC BY.</p>
+  <p><b>Caveats.</b> Government benefit is the published benefit paid. It does not reflect confidential special pricing arrangements or rebates.
+  “SPA” marks items where the PBS schedule notes that Special Pricing Arrangements apply. Risk-sharing deeds aren't published per item, so they can't be flagged.
+  Estimated volume = scripts × maximum quantity (units, or mg etc. for chemotherapy items). It is an upper bound because some scripts are dispensed below the maximum. Each repeat is already a separate script, so repeats aren't multiplied in.
+  Indication baskets count each item's full spend: the data is by item code, so spend on items listed for several indications can't be split between them.
+  Older data may exclude under-co-payment scripts, depending on the period. AEMP and quantities are from the current schedule only and may differ from historical listings.
+  Item 00 groups claims without a PBS item code. Figures can include negative adjustments (reversals).</p>`;
+buildControls();
+const initial = readHash();
+syncControls();
+renderInd();
+renderBanners();
+if (initial.length) addCodes(initial);
+window.addEventListener("hashchange", () => {   // a pasted/shared link opened in an already-open tab
+  st.codes = []; const codes = readHash(); syncControls(); renderInd();
+  $("states").querySelectorAll("input").forEach(el => el.checked = st.states.has(+el.dataset.s));
+  renderChips(); codes.length ? addCodes(codes) : recalc();
+});
+</script>
+</body>
+</html>

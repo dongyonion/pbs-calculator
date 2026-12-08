@@ -1,0 +1,7 @@
+# Built and downloaded data: rebuilt by the GitHub Actions workflow every refresh
+data/
+app/data/
+# Local only
+.claude/
+.DS_Store
+__pycache__/

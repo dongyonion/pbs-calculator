@@ -1,0 +1,97 @@
+name: Refresh data and deploy site
+
+on:
+  schedule:
+    # 3rd and 20th of each month, 23:00 UTC the day before = 9-10am Sydney time.
+    # PBS price lists and schedule files appear around the 1st; Services Australia data later in the month.
+    - cron: "0 23 2,19 * *"
+  workflow_dispatch: {}
+  push:
+    branches: [main]
+    paths: ["app/index.html", "scripts/**", "requirements.txt", ".github/workflows/**"]
+
+permissions:
+  contents: write     # to append REFRESH_HISTORY.md (also keeps the scheduled workflow active)
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  build-deploy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+
+      - run: pip install -r requirements.txt
+
+      # Raw downloads (~1 GB) are cached between runs so only new files are fetched.
+      - name: Restore downloaded source files
+        uses: actions/cache/restore@v4
+        with:
+          path: data/raw
+          key: raw-${{ github.run_id }}
+          restore-keys: raw-
+
+      - name: Download and build all data
+        env:
+          PY: python
+        run: bash scripts/refresh_all.sh
+
+      - name: Save downloaded source files
+        if: always()
+        uses: actions/cache/save@v4
+        with:
+          path: data/raw
+          key: raw-${{ github.run_id }}
+
+      - name: Summary
+        run: |
+          {
+            echo "### PBS data refresh"
+            echo '```'
+            tail -n 40 data/processed/refresh.log
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - uses: actions/configure-pages@v5
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: app
+      - id: deploy
+        uses: actions/deploy-pages@v4
+
+      - name: Record refresh
+        if: github.event_name != 'push'
+        run: |
+          python - <<'PY'
+          import json, re
+          from pathlib import Path
+          meta = Path("app/data/meta.js").read_text()
+          months = json.loads(re.search(r"window.PBS_META=(\{.*\});?\s*$", meta, re.S).group(1))["months"]
+          prices = json.loads(re.search(r"window.PBS_PRICES=(\{.*\});", Path("app/data/prices.js").read_text(), re.S).group(1))
+          sched = re.search(r'"scheduleDate":"([^"]*)"', Path("app/data/schedule.js").read_text()).group(1)
+          from datetime import datetime, timezone
+          line = f"- {datetime.now(timezone.utc):%Y-%m-%d}: dispensing data to {months[-1]}, PBS schedule {sched}, AEMP price list {prices['date']}\n"
+          p = Path("REFRESH_HISTORY.md")
+          if not p.exists():
+              p.write_text("# Refresh history\n\nOne line per automated refresh (GitHub Actions).\n\n")
+          p.write_text(p.read_text() + line)
+          print(line)
+          PY
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add REFRESH_HISTORY.md
+          git commit -m "Data refresh $(date -u +%Y-%m-%d)" || exit 0
+          git push

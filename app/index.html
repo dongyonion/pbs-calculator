@@ -304,12 +304,21 @@ const SYN = { nsclc: ["non small cell lung"], sclc: ["small cell lung"], crc: ["
   tnbc: ["triple negative breast"], ra: ["rheumatoid arthritis"], psa: ["psoriatic arthritis"], uc: ["ulcerative colitis"],
   cd: ["crohn"], ibd: ["crohn", "ulcerative colitis"], ms: ["multiple sclerosis"], copd: ["chronic obstructive pulmonary"],
   t1dm: ["type 1 diabetes", "diabetes mellitus type 1"], t2dm: ["type 2 diabetes", "diabetes mellitus type 2"], amd: ["macular degeneration"],
-  sma: ["spinal muscular atrophy"], cf: ["cystic fibrosis"], pah: ["pulmonary arterial hypertension"], hcv: ["hepatitis c"], hbv: ["hepatitis b"] };
+  sma: ["spinal muscular atrophy"], cf: ["cystic fibrosis"], pah: ["pulmonary arterial hypertension"], hcv: ["hepatitis c"], hbv: ["hepatitis b"],
+  as: ["ankylosing spondylitis"], axspa: ["axial spondyloarthritis", "ankylosing spondylitis"], ad: ["atopic dermatitis"], sle: ["systemic lupus"],
+  hiv: ["hiv", "human immunodeficiency virus"], her2: ["her2"], gvhd: ["graft versus host"], namd: ["macular degeneration"],
+  dme: ["diabetic macular oedema", "diabetic macular edema"], hs: ["hidradenitis suppurativa"], itp: ["immune thrombocytopenia", "thrombocytopenic purpura"],
+  pnh: ["paroxysmal nocturnal haemoglobinuria", "paroxysmal nocturnal hemoglobinuria"], ipf: ["idiopathic pulmonary fibrosis"],
+  all: ["acute lymphoblastic"], mds: ["myelodysplastic"], gist: ["gastrointestinal stromal"], scc: ["squamous cell carcinoma"],
+  bcc: ["basal cell carcinoma"], mcc: ["merkel cell"], hnscc: ["head and neck"], nmosd: ["neuromyelitis optica"], gerd: ["gastro oesophageal reflux", "gastroesophageal reflux"],
+  adhd: ["attention deficit"], osa: ["obstructive sleep apnoea", "obstructive sleep apnea"] };
 const normTxt = t => " " + String(t).toLowerCase().replace(/[^a-z0-9]+/g, " ").trim() + " ";
-function phraseHit(text, phrase) {
-  const t = normTxt(text), needle = " " + phrase;
+/* whole = match whole words only (used for short queries, so "as" doesn't match "associated") */
+function phraseHit(text, phrase, whole) {
+  const t = normTxt(text), needle = " " + phrase + (whole ? " " : "");
   for (let i = t.indexOf(needle); i >= 0; i = t.indexOf(needle, i + 1)) {
-    if (!phrase.startsWith("non ") && t.slice(Math.max(0, i - 4), i) === " non") continue;   // "small cell" inside "non small cell"
+    // "small cell" inside "non small cell" (also "1non small" where a heading ran into the text)
+    if (!phrase.startsWith("non ") && t.slice(Math.max(0, i - 3), i) === "non") continue;
     return true;
   }
   return false;
@@ -319,9 +328,10 @@ function indicationMatcher(q) {
   const nq = normTxt(q).trim(); if (!nq) return null;
   if (matcherCache[nq]) return matcherCache[nq];
   const phrases = SYN[nq] || [nq];
-  const phraseFn = txt => phrases.some(p => phraseHit(txt, p));
+  const whole = !SYN[nq] && !nq.includes(" ") && nq.length <= 3;   // short unknown abbreviation: whole word only
+  const phraseFn = txt => phrases.some(p => phraseHit(txt, p, whole));
   const words = nq.split(" ").filter(w => w.length > 1);
-  const wordFn = txt => { const t = normTxt(txt); return words.every(w => t.includes(" " + w)); };
+  const wordFn = txt => { const t = normTxt(txt); return words.every(w => t.includes(" " + w + (w.length <= 3 ? " " : ""))); };
   // exact phrase first; fall back to "all words, any order" only if the phrase is found nowhere
   const any = Object.values(SI).some(i => i.cond.some(phraseFn) || (S && i.res.some(k => phraseFn(S.texts[k]))));
   return matcherCache[nq] = { fn: any ? phraseFn : wordFn, exact: any, first: words[0] || nq };

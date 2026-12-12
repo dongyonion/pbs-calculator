@@ -77,13 +77,30 @@ def read_one(path):
     return out
 
 
+def pick_latest_source(df, order):
+    """Each month comes from exactly one file: the most recently published file that contains it
+    (by data.gov.au last_modified, then file name). Rows for that month in older files are dropped whole,
+    so a revised month is never a mix of two releases."""
+    rank = {src: (order.get(src, ""), src) for src in df["source"].unique()}
+    best = df[["month", "source"]].drop_duplicates()
+    best = best.assign(r=best["source"].map(rank)).sort_values("r").groupby("month")["source"].last()
+    return df[df["source"] == df["month"].map(best)]
+
+
 def main():
     t0 = time.time()
     log = []
     say = lambda s: (print(s, flush=True), log.append(s))
     manifest = json.loads((RAW / "_manifest.json").read_text()) if (RAW / "_manifest.json").exists() else []
     order = {m["file"]: (m.get("last_modified") or "") for m in manifest}
-    files = sorted(RAW.glob("*.csv"), key=lambda p: order.get(p.name, ""))
+    files = sorted(RAW.glob("*.csv"), key=lambda p: (order.get(p.name, ""), p.name))
+    if manifest:
+        # Only the files download_sa.py currently selects. Monthly files left on disk after a half-year file
+        # replaced them (e.g. July-2026 once "Jul to Dec 2026" is out) are ignored.
+        stale = [f.name for f in files if f.name not in order]
+        if stale:
+            say(f"Ignoring {len(stale)} file(s) no longer in the manifest: {', '.join(stale)}")
+        files = [f for f in files if f.name in order]
     say(f"Reading {len(files)} files")
     frames = []
     for f in files:
@@ -94,9 +111,9 @@ def main():
     key = ["month", "item", "state", "scheme", "category"]
     before = len(df)
     df = df.groupby(key + ["source"], as_index=False)[["services", "benefit"]].sum()
-    df = df.drop_duplicates(key, keep="last")  # a month published twice: keep the later file
+    df = pick_latest_source(df, order)
     say(f"Combined {before:,} rows -> {len(df):,} (repeated keys within a file summed; "
-        f"months published in more than one file taken from the later file)")
+        f"each month taken whole from the latest file that contains it)")
 
     # Validation
     months = pd.date_range(df["month"].min(), df["month"].max(), freq="MS")

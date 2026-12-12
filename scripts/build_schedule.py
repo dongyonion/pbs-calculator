@@ -61,7 +61,7 @@ def strip_html(s):
     if not isinstance(s, str):
         return ""
     s = re.sub(r"<br\s*/?>|</p>|</li>", " ", s, flags=re.I)
-    s = re.sub(r"<[^>]+>", "", s)
+    s = re.sub(r"<[^>]+>", " ", s)   # a space, so "<b>1</b>Non-small" doesn't become "1Non-small"
     return re.sub(r"\s+", " ", html.unescape(s)).strip()
 
 

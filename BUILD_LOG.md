@@ -10,25 +10,26 @@ and shareable links.
 Once the PBS schedule export is loaded, it also shows the drug name, brands, **AEMP**, **max quantity (packs and units)**,
 **repeats (and fills per prescription)**, F1/F2, SPA flags, estimated volume, restrictions, and search by **generic or brand name** and by **disease state**.
 
-To open it, double-click `app/index.html`. It uses only plain script files, so it should open straight from the folder in Chrome, Edge or Safari. That hasn't been checked in a normal browser yet; it was tested through a local server. If a browser blocks it, run
-`cd app && python3 -m http.server 8765` and open http://127.0.0.1:8765.
+To open it, double-click `app/index.html`. It uses only plain script files, so it opens straight from the folder. *(Checked in Session 5: Chrome loads every data file from `file://` and computes results. Safari and Edge not checked.)* If a browser blocks it, run
+`cd app && python3 -m http.server 8765` and open http://127.0.0.1:8765. Or use the live site (Session 4).
 
-### Folder layout
+### Folder layout (current, updated Session 5)
 ```
 PBS/
   app/index.html                 the calculator (open this)
   app/data/meta.js               month list, states, schemes, item list (built)
-  app/data/shards/000-255.js     per-item monthly data, 256 files, loaded on demand (built, ~95 MB)
-  app/data/schedule.js           PBS schedule details (built once you add the export; not present yet)
-  data/raw/services_australia/   27 downloaded "PBS Item Data" CSVs + _manifest.json (823 MB)
-  data/raw/pbs_schedule/         put your PBS API CSV exports here (empty)
-  data/raw/aihw/                 AIHW ATC-level workbook (extracted from your zip; not used, see below)
-  data/processed/pbs_item_month.parquet   full detail table for analysts (DuckDB, pandas, Power BI)
-  data/processed/build_data.log  output of the last data build
-  scripts/download_sa.py         downloads new monthly files (skips files already present)
-  scripts/build_data.py          builds the parquet file and app data
-  scripts/build_schedule.py      builds app/data/schedule.js from the PBS API exports
+  app/data/shards/000-255.js     per-item monthly data, 256 files, loaded on demand (built, ~99 MB)
+  app/data/schedule.js           PBS schedule details: restrictions, indications, SPA, F1/F2 (built, ~7 MB)
+  app/data/prices.js             AEMP, DPMQ, strength, form, pack, max quantity (built, ~2.5 MB)
+  data/raw/services_australia/   "PBS Item Data" CSVs + _manifest.json (~823 MB)
+  data/raw/pbs_schedule_zip/     monthly "PBS API CSV files" ZIP
+  data/raw/pbs_schedule/         the 9 tables extracted from it
+  data/raw/pbs_prices/           ex-manufacturer price lists (latest + a year earlier) + _manifest.json
+  data/processed/                pbs_item_month.parquet (full detail for analysts) and build logs
+  scripts/                       download_sa, build_data, download_schedule, build_schedule, download_prices, build_prices, refresh_all.sh
+  .github/workflows/             GitHub Actions: refresh + deploy (Session 4)
 ```
+`data/` and `app/data/` are not in the GitHub repo; Actions rebuilds them.
 
 ### Data sources and decisions
 | Need | Source | Notes |
@@ -52,7 +53,8 @@ PBS/
 - **Schedule loader:** tested on small hand-made sample files (not real PBS data; deleted after the test). Files are recognised by their columns, only the newest `schedule_code` is kept, "4,400.00" parses correctly, and the restriction→indication link works. In the page, disease search ("lung cancer") found the item through its indication, and AEMP, max quantity, repeats and the restriction panel all displayed.
 - **Not yet tested:** the loader with your **real** PBS API export. The column names follow the official data dictionary, but they haven't been checked against an actual file.
 
-### How to add the PBS schedule (your step)
+### How to add the PBS schedule (your step) — superseded in Session 3
+*No longer needed: `scripts/download_schedule.py` now fetches the same tables as a monthly ZIP from pbs.gov.au. Kept for reference.*
 1. Open the PBS public API Postman collection (link on https://data.pbs.gov.au/api/api-public.html).
 2. Call `/schedules` and note the latest `schedule_code`.
 3. For each endpoint below, request it with `schedule_code=<latest>` and header `Accept: text/csv`, and save it as a CSV in `data/raw/pbs_schedule/` (any file name):
@@ -78,10 +80,10 @@ bash scripts/refresh_all.sh   # everything (see Session 3); or step by step:
 (Python environment: `~/.venvs/pbs-calculator`, with pandas, pyarrow, duckdb, openpyxl and pypdf.
 It sits outside OneDrive so it doesn't sync thousands of files.)
 
-### Known limitations and next ideas
-- AEMP, quantities and repeats come from the **current** schedule only. Historical price changes aren't shown. The API keeps 13 months, which could support a price-history view later.
-- The `schedule.js` file will probably be 5–15 MB because of the restriction texts. That's fine locally; trim it if hosting publicly.
-- Possible additions: a patient-category split (General vs Concessional), year-on-year growth columns, market share within an indication, saved item baskets, and putting the site online (e.g. Netlify or Azure Static Web Apps; the `app/` folder is self-contained).
+### Known limitations and next ideas (updated Session 5)
+- AEMP change is shown over 12 months (price list a year earlier, Session 3); there's no month-by-month price history.
+- Dispensing figures are by month of processing and published benefit only (no confidential SPA/rebate prices).
+- Possible additions: a patient-category split (General vs Concessional), year-on-year growth columns, market share within an indication, saved item baskets, a custom domain for the live site.
 
 ## Session 2 (8 Dec 2026)
 
@@ -98,7 +100,7 @@ It sits outside OneDrive so it doesn't sync thousands of files.)
 
 ### Changes
 - **ATC removed** (search, display, export). The focus is molecule + PBS code. Search modes are now "Code · drug · brand" and "Indication · disease".
-- **Indication search:** matches PBS indications, then restriction text. Abbreviations are recognised (NSCLC, SCLC excludes non-small cell, RCC, HCC, CLL, AML, CML, MM, DLBCL, NHL, mCRPC, TNBC, HER2, RA, PsA, AS, UC, CD, IBD, MS, COPD, T1DM/T2DM, AMD, SMA, CF, PAH, HCV, HBV, HIV, AD, SLE, GVHD).
+- **Indication search:** matches PBS indications, then restriction text. Abbreviations are recognised. *(Correction, Session 5: AS, AD, SLE, HIV, HER2, GVHD and nAMD were listed here but weren't in the code until Session 5; the list in Session 5 is the current one.)*
 - **Indication basket** ("Add all as indication basket"): it remembers the indication. Each item is tagged *Only this indication* or *Also N other indications*, and a summary card shows spend on only-this-indication items plus the extra spend on shared items.
   Services Australia data is by item code, so spend on items covering several indications (e.g. pembrolizumab) can't be split. The total is an upper bound, and a banner says so. The indication is kept in the shareable link (`ind=`).
 - **Estimated volume column** = scripts × max quantity per script: units (and packs = scripts × max packs), or the max amount in mg etc. for chemotherapy items.
@@ -155,15 +157,13 @@ It sits outside OneDrive so it doesn't sync thousands of files.)
   - 98 items, 54,418 scripts, $413.9M govt benefit (Nov 2025 – Oct 2026).
   - $412.1M on items listed only for NSCLC; $0.28M on items shared with other indications. 98% of the benefit is on SPA items.
   - 5 newly listed items have no dispensing yet.
-- **"small cell lung cancer":** 18 items (atezolizumab etc.), none of them NSCLC.
+- **"small cell lung cancer":** 18 items (atezolizumab etc.). *(Correction, Session 5: 2 of those 18, 15392D and 15378J, were NSCLC items matched through restriction text. Fixed in Session 5; now 16 items, none NSCLC.)*
 - **Summary table values:** afatinib 11336P is 20 mg, Tablet, pack 28, $388,260, 3,920 tablets, 140 scripts. Amivantamab 14807H is 350 mg in 7 mL, 749,700 mg.
 - **Charts:** three metric charts render. The Total switch and the per-unit dosage charts (tablets, capsules, mg, units) work.
 
 ### Monthly refresh (automated)
 - `scripts/refresh_all.sh` runs all six steps and appends to `data/processed/refresh.log`. Each download skips files it already has.
-- Scheduled task **"PBS calculator: monthly data refresh"** (Claude app → Scheduled) runs on the **3rd and 20th of each month at 9:00**. It runs twice because the PBS files appear around the 1st and Services Australia publishes later in the month. It runs only while the Claude app is open and the Mac is awake; otherwise it runs at the next launch. It reports what changed and adds a line to the refresh history below.
-
-## Refresh history
+- Scheduled task **"PBS calculator: monthly data refresh"** (Claude app → Scheduled) runs on the **3rd and 20th of each month at 9:00**. It runs twice because the PBS files appear around the 1st and Services Australia publishes later in the month. It runs only while the Claude app is open and the Mac is awake; otherwise it runs at the next launch. It reports what changed. *(Paused in Session 4; GitHub Actions now refreshes the site and records each run in `REFRESH_HISTORY.md` in the repo.)*
 
 ## Session 4 (8 Dec 2026): GitHub Pages + cloud refresh
 - **Live site:** https://dongyonion.github.io/pbs-calculator/ (public repo https://github.com/dongyonion/pbs-calculator).
@@ -181,3 +181,23 @@ It sits outside OneDrive so it doesn't sync thousands of files.)
 - **Commit identity** is the GitHub no-reply address, so no personal email is published. GitHub CLI is installed at `~/.local/bin/gh` and signed in.
 - **Local Mac refresh task paused** ("PBS calculator: monthly data refresh" in the Claude app's Scheduled list). GitHub Actions now does the refresh. To update the local copy, run `bash scripts/refresh_all.sh` by hand, or switch the task back on.
 - **URL options** (not changed yet): rename the repo (the old Pages link won't redirect); rename to `dongyonion.github.io` for a root URL; or use a custom domain via Settings → Pages.
+
+## Session 5 (12 Dec 2026): log vs code audit and fixes
+Every feature in this log was checked against the code and on the live site. Almost everything matched. Fixed:
+1. **Abbreviation search.** The log listed abbreviations the code didn't have. Short unknown words were matched as word *beginnings*, so "AS" found "associated" (2,926 results), "AD" found "advanced" (2,370), "SLE" found "sleep", and "nAMD" found nothing.
+   Now: words of 3 letters or fewer that aren't known abbreviations must match a whole word. Added AS, axSpA, AD, SLE, HIV, HER2, GVHD, nAMD, DME, HS, ITP, PNH, IPF, ALL, MDS, GIST, SCC, BCC, MCC, HNSCC, NMOSD, GERD, ADHD, OSA to the list
+   (already there: NSCLC, SCLC, CRC, mCRC, RCC, HCC, CLL, AML, CML, MM, DLBCL, NHL, mCRPC, TNBC, RA, PsA, UC, CD, IBD, MS, COPD, T1DM, T2DM, AMD, SMA, CF, PAH, HCV, HBV).
+   Results now: AS 78 (adalimumab, etanercept…), AD 22 (dupilumab…), SLE 2 (anifrolumab), nAMD 23 (aflibercept, faricimab…).
+2. **NSCLC items in "small cell lung cancer" results.** Stripping HTML from restriction text joined "1" and "Non-small" into "1Non-small", so the check that skips "non-small cell" missed it. Fixed in two places:
+   - `build_schedule.py` now puts a space where each HTML tag was.
+   - The page also catches "non" glued to the previous word.
+   Now 16 results, none NSCLC.
+3. **Months published in more than one file** (`build_data.py`). The old code claimed to keep the later file, but it actually picked by file name order and mixed rows from both files. That would have hit when Services Australia publishes "Jul to Dec 2026" while the July–October 2026 monthly files are still on disk (and in the GitHub cache).
+   Now: only files in the current manifest are read, and each month is taken whole from the most recently published file containing it (`pick_latest_source`). Tested on a made-up overlap. On the real data, totals are unchanged: 12,803,498 rows, $176.17B, and the four check items to the dollar.
+4. **Log corrections:** folder layout, the superseded Postman steps, known limitations, the stray "Refresh history" heading, and the claims corrected in items 1–2.
+5. **Double-click opening checked:** headless Chrome opened `app/index.html` from `file://`, loaded all data files and computed results (2622B + 12120X: 1,666,760 scripts, $58,993,215).
+
+Also confirmed unchanged and working:
+- CSV exports: results 32 columns, monthly 5, summary 12, and every row matches its header.
+- State rows add up to subtotals, and subtotals to the grand total. The grand-total volume shows only for the same molecule and unit.
+- Logged data counts match the built files (price list 7,044 / EFC 374 / 1,409 AEMP changes; schedule 7,203 / 6,013 / SPA 1,454 / F2 4,086 / F1 2,399 / CDL 223; 36 items with price-reduction events).
